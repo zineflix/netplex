@@ -473,19 +473,22 @@
     /* 8 items per row on desktop */
     .movies-grid {
         display: grid;
-        grid-template-columns: repeat(8, 1fr);
+        /* Every grid cell gets the same width, without intrinsic image sizes
+           forcing individual columns to become wider. */
+        grid-template-columns: repeat(8, minmax(0, 1fr));
         gap: 10px;
         padding: 10px 20px;
-        justify-items: center;
+        align-items: start;
     }
 
-    /* MEDIA ITEM CARDS */
+    /* MEDIA ITEM CARDS — uniform poster dimensions */
     .media-item {
         position: relative;
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: stretch;
         width: 100%;
+        min-width: 0;
         cursor: pointer;
         border-radius: 8px;
         transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.3s ease-in-out;
@@ -495,6 +498,7 @@
     .poster-card {
         position: relative;
         width: 100%;
+        aspect-ratio: 2 / 3;
         border-radius: 8px;
         overflow: hidden;
     }
@@ -506,12 +510,13 @@
     }
 
     .poster-card img {
+        position: absolute;
+        inset: 0;
+        display: block;
         width: 100%;
-        height: auto;
-        aspect-ratio: 2 / 3;
+        height: 100%;
         object-fit: cover;
         border-radius: 8px;
-        display: block;
     }
 
     .poster-title {
@@ -594,12 +599,18 @@
 
     @media (max-width: 768px) {
         .movies-grid {
-            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            /* Equal-width responsive columns on mobile too. */
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 12px;
             padding: 12px;
         }
-        .poster-card img { width: 100%; max-width: 175px; }
-        .poster-title { width: 100%; max-width: 175px; font-size: 14px; }
+        .media-item,
+        .poster-card,
+        .poster-title {
+            width: 100%;
+            max-width: none;
+        }
+        .poster-title { font-size: 14px; }
         .rating { font-size: 14px; padding: 5px 8px; }
         .year-container { font-size: 12px; }
     }
