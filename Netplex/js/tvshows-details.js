@@ -157,9 +157,9 @@ const TV_ENDPOINTS=[
   { url: 'https://player.cinezo.live/embed/tv/', name: 'Server 2' },
   { url: 'https://fmov.my/embed/tv/', name: 'Server 3' },
   { url: 'https://framextv.tech/embed/', name: 'Server 4' },
-  { url: 'https://web.nxsha.app/embed/tv/', name: 'Server 5' },  
-  { url: 'https://moviesapi.to/tv/', name: 'Server 6' },  
-  { url: 'https://hexa.su/watch/tv/', name: 'Server 7' }, 
+  { url: 'https://web.nxsha.app/embed/tv/', name: 'Server 5' },
+  { url: 'https://moviesapi.to/tv/', name: 'Server 6' },
+  { url: 'https://hexa.su/watch/tv/', name: 'Server 7' },
   { url: 'https://vidflix.club/tv/', name: 'Server 8' },
   { url: 'https://vidzen.fun/tv/', name: 'Server 9' },
   { url: 'https://111movies.net/tv/', name: 'Server 10' },
@@ -316,10 +316,10 @@ async function fetchTVDetails(){
       // Open modal on click
       safeOn(downloadBtn, 'click', () => {
         if (!tvId) return;
-        
+
         // Allow scripts, downloads, and forms, but KEEP allow-popups EXCLUDED to block popunder ads
         downloadIframe.setAttribute(
-          'sandbox', 
+          'sandbox',
           'allow-scripts allow-presentation allow-same-origin allow-downloads allow-forms'
         );
         downloadIframe.src = `https://vidvault.ru/tv/${tvId}/${currentSeason}/${currentEpisode}`;
@@ -329,7 +329,7 @@ async function fetchTVDetails(){
       // Close modal on close button click
       safeOn(closeDownloadBtn, 'click', () => {
         downloadPopup.style.display = 'none';
-        downloadIframe.src = ''; // Stops playback/loading in the background
+        downloadIframe.src = '';
       });
 
       // Close modal on clicking outside the content box
@@ -712,32 +712,96 @@ function closeMessage(){
 }
 
 // ==============================
-// FULLSCREEN FOR IFRAME
+// FULLSCREEN - VIDEO ONLY
 // ==============================
 function toggleFullscreen(){
-  const iframeContainer=document.getElementById('iframe-container');
+  const tvIframe=byId('tv-iframe');
 
-  if(!iframeContainer){
-    console.error('Iframe container not found.');
+  if(!tvIframe){
+    console.error('TV iframe not found.');
     return;
   }
 
-  if(document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement){
-    if(document.exitFullscreen)document.exitFullscreen();
-    else if(document.mozCancelFullScreen)document.mozCancelFullScreen();
-    else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
-    else if(document.msExitFullscreen)document.msExitFullscreen();
-  }else{
-    if(iframeContainer.requestFullscreen)iframeContainer.requestFullscreen();
-    else if(iframeContainer.mozRequestFullScreen)iframeContainer.mozRequestFullScreen();
-    else if(iframeContainer.webkitRequestFullscreen)iframeContainer.webkitRequestFullscreen();
-    else if(iframeContainer.msRequestFullscreen)iframeContainer.msRequestFullscreen();
+  const fullscreenElement=
+    document.fullscreenElement||
+    document.webkitFullscreenElement||
+    document.mozFullScreenElement||
+    document.msFullscreenElement;
+
+  if(fullscreenElement){
+    let exitResult;
+
+    if(document.exitFullscreen){
+      exitResult=document.exitFullscreen();
+    }else if(document.webkitExitFullscreen){
+      exitResult=document.webkitExitFullscreen();
+    }else if(document.mozCancelFullScreen){
+      exitResult=document.mozCancelFullScreen();
+    }else if(document.msExitFullscreen){
+      exitResult=document.msExitFullscreen();
+    }
+
+    if(exitResult&&typeof exitResult.catch==='function'){
+      exitResult.catch(err=>console.warn('Could not exit fullscreen:',err));
+    }
+
+    if(screen.orientation?.unlock){
+      try{screen.orientation.unlock();}catch(err){}
+    }
+    return;
+  }
+
+  const requestFullscreen=
+    tvIframe.requestFullscreen||
+    tvIframe.webkitRequestFullscreen||
+    tvIframe.mozRequestFullScreen||
+    tvIframe.msRequestFullscreen;
+
+  if(!requestFullscreen){
+    console.warn('Fullscreen is not supported by this browser.');
+    return;
+  }
+
+  try{
+    const result=requestFullscreen.call(tvIframe);
+    if(result&&typeof result.catch==='function'){
+      result.catch(err=>console.error('Could not enter fullscreen:',err));
+    }
+  }catch(err){
+    console.error('Could not enter fullscreen:',err);
+    return;
   }
 
   if(screen.orientation?.lock){
-    screen.orientation.lock('landscape').catch(e=>console.log('Orientation lock failed:',e));
+    screen.orientation.lock('landscape').catch(err=>
+      console.log('Orientation lock failed:',err)
+    );
   }
 }
+
+// ==============================
+// FULLSCREEN VIDEO CSS
+// ==============================
+(function addVideoFullscreenStyles(){
+  if(byId('tv-iframe-fullscreen-styles'))return;
+
+  const style=document.createElement('style');
+  style.id='tv-iframe-fullscreen-styles';
+  style.textContent=`
+    #tv-iframe:fullscreen,
+    #tv-iframe:-webkit-full-screen {
+      width:100vw !important;
+      height:100vh !important;
+      max-width:none !important;
+      max-height:none !important;
+      margin:0 !important;
+      border:0 !important;
+      background:#000 !important;
+      object-fit:contain;
+    }
+  `;
+  document.head.appendChild(style);
+})();
 
 // ==============================
 // SANDBOX TOGGLE
