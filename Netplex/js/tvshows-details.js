@@ -1,7 +1,7 @@
 // ==============================
 // TMDB CONFIG
 // ==============================
-const apiKey = 'YOUR_TMDB_API_KEY';
+const apiKey = 'a1e72fd93ed59f56e6332813b9f8dcae';
 const baseUrl = 'https://api.themoviedb.org/3';
 
 // ==============================
