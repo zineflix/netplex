@@ -49,6 +49,8 @@ async function fetchMovies(category, rowId) {
     (data.results || []).forEach((movie) => {
       const card = document.createElement('div');
       card.className = 'movie-card';
+      card.tabIndex = 0; // Allow Android TV / keyboard focus
+      card.setAttribute('role', 'button');
       card.style.position = 'relative';
       card.innerHTML = `
         <img class="row__poster" src="${imgUrl(movie.poster_path)}" alt="${movie.title}">
@@ -146,6 +148,8 @@ function renderSavedList() {
   movieList.forEach((movie) => {
     const card = document.createElement('div');
     card.className = 'movie-card';
+    card.tabIndex = 0; // Allow Android TV / keyboard focus
+    card.setAttribute('role', 'button');
     card.innerHTML = `
       <img class="row__poster" src="${imgUrl(movie.poster_path)}" alt="${movie.title}">
       <p>${movie.title}</p>
@@ -165,9 +169,9 @@ const MOVIE_ENDPOINTS = [
   { url: 'https://player.cinezo.live/embed/movie/', name: 'Server 2' },
   { url: 'https://fmov.my/embed/movie/', name: 'Server 3' },
   { url: 'https://framextv.tech/embed/', name: 'Server 4' },
-  { url: 'https://web.nxsha.app/embed/movie/', name: 'Server 5' },  
-  { url: 'https://moviesapi.to/movie/', name: 'Server 6' },  
-  { url: 'https://hexa.su/watch/movie/', name: 'Server 7' }, 
+  { url: 'https://web.nxsha.app/embed/movie/', name: 'Server 5' },
+  { url: 'https://moviesapi.to/movie/', name: 'Server 6' },
+  { url: 'https://hexa.su/watch/movie/', name: 'Server 7' },
   { url: 'https://vidflix.club/movie/', name: 'Server 8' },
   { url: 'https://vidzen.fun/movie/', name: 'Server 9' },
   { url: 'https://111movies.net/movie/', name: 'Server 10' },
@@ -210,7 +214,7 @@ async function fetchMovieDetails() {
 
     const titleEl = byId('movie-title');
     if (titleEl) titleEl.textContent = movie.title || 'Untitled';
-    
+
     // Cast
     const { cast = [] } = await getJSON(`${baseUrl}/movie/${movieId}/credits?api_key=${apiKey}&language=en-US`);
     const castContainer = byId('movie-cast');
@@ -256,10 +260,10 @@ async function fetchMovieDetails() {
       // Open modal on click
       safeOn(downloadBtn, 'click', () => {
         if (!movieId) return;
-        
+
         // Allow scripts, downloads, and forms, but KEEP allow-popups EXCLUDED to block popunder ads
         downloadIframe.setAttribute(
-          'sandbox', 
+          'sandbox',
           'allow-scripts allow-presentation allow-same-origin allow-downloads allow-forms'
         );
         downloadIframe.src = `https://vidvault.ru/movie/${movieId}`;
@@ -280,7 +284,7 @@ async function fetchMovieDetails() {
         }
       });
     }
-    
+
     // Rating (5 stars)
     const starWrap = byId('movie-rating');
     if (starWrap) {
@@ -332,7 +336,15 @@ async function fetchMovieDetails() {
       MOVIE_ENDPOINTS.forEach((endpoint, idx) => {
         const li = document.createElement('li');
         li.textContent = endpoint.name;
+        li.tabIndex = 0; // Allow D-pad focus
+        li.setAttribute('role', 'button');
         li.addEventListener('click', () => changeServer(idx));
+        li.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'Select') {
+            e.preventDefault();
+            changeServer(idx);
+          }
+        });
         serverList.appendChild(li);
       });
     }
@@ -341,9 +353,9 @@ async function fetchMovieDetails() {
     safeOn(changeServerBtn, 'click', (e) => {
       e.stopPropagation();
       if (!serverDropdown) return;
-      
+
       const isCurrentlyDisplayed = serverDropdown.style.display === 'block' || serverDropdown.classList.contains('show');
-      
+
       if (isCurrentlyDisplayed) {
         serverDropdown.style.display = 'none';
         serverDropdown.classList.remove('show');
@@ -351,7 +363,7 @@ async function fetchMovieDetails() {
         serverDropdown.style.display = 'block';
         serverDropdown.classList.add('show');
       }
-      
+
       const icon = changeServerBtn.querySelector('.dropdown-icon');
       if (icon) icon.classList.toggle('open', !isCurrentlyDisplayed);
     });
@@ -424,7 +436,7 @@ async function fetchMovieDetails() {
 
   } catch (err) {
     console.error('Error fetching movie details:', err);
-  }  
+  }
 }
 
 // ==============================
@@ -459,6 +471,256 @@ document.addEventListener('click', (e) => {
 });
 
 // ==============================
+// ANDROID TV / KEYBOARD D-PAD NAVIGATION
+// ==============================
+(function initAndroidTVDPadNavigation() {
+  const TV_KEYS = {
+    UP: [38, 'ArrowUp', 'Up'],
+    DOWN: [40, 'ArrowDown', 'Down'],
+    LEFT: [37, 'ArrowLeft', 'Left'],
+    RIGHT: [39, 'ArrowRight', 'Right'],
+    ENTER: [13, 'Enter', 'Select', 'Ok', ' '],
+    BACK: [27, 8, 10009, 'Escape', 'Backspace', 'Back', 'GoBack']
+  };
+
+  const FOCUSABLE_SELECTOR = [
+    'button:not([disabled])',
+    'a[href]',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex="0"]:not([disabled])',
+    '.movie-card',
+    '.server-dropdown li'
+  ].join(',');
+
+  // Add a visible focus indicator for TV users.
+  if (!byId('tv-dpad-focus-style')) {
+    const style = document.createElement('style');
+    style.id = 'tv-dpad-focus-style';
+    style.textContent = `
+      .tv-dpad-focused {
+        outline: 3px solid #ffffff !important;
+        outline-offset: 4px !important;
+        box-shadow: 0 0 0 5px rgba(255,255,255,.35) !important;
+        scroll-margin: 28px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function isVisible(el) {
+    if (!el || !el.isConnected) return false;
+    const rect = el.getBoundingClientRect();
+    const css = window.getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      css.display !== 'none' &&
+      css.visibility !== 'hidden' &&
+      el.getAttribute('aria-hidden') !== 'true';
+  }
+
+  function getFocusableElements() {
+    // If a modal is open, keep navigation inside that modal.
+    const modalSelectors = [
+      '#trailer-popup',
+      '#download-popup',
+      '#sandbox-warning'
+    ];
+
+    for (const selector of modalSelectors) {
+      const modal = document.querySelector(selector);
+      if (modal && window.getComputedStyle(modal).display !== 'none' && isVisible(modal)) {
+        return Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR))
+          .filter(isVisible);
+      }
+    }
+
+    const dropdown = byId('server-dropdown');
+    if (dropdown &&
+        (dropdown.style.display === 'block' || dropdown.classList.contains('show'))) {
+      return Array.from(dropdown.querySelectorAll('li')).filter(isVisible);
+    }
+
+    return Array.from(document.querySelectorAll(FOCUSABLE_SELECTOR))
+      .filter((el) => {
+        if (!isVisible(el)) return false;
+        if (el.closest('#trailer-popup, #download-popup, #sandbox-warning, #server-dropdown')) {
+          return false;
+        }
+        return true;
+      });
+  }
+
+  function focusElement(el) {
+    if (!el) return;
+    document.querySelectorAll('.tv-dpad-focused').forEach((node) => {
+      node.classList.remove('tv-dpad-focused');
+    });
+    el.classList.add('tv-dpad-focused');
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  }
+
+  function findNextElement(current, direction) {
+    const candidates = getFocusableElements().filter((el) => el !== current);
+    if (!candidates.length) return null;
+
+    const a = current.getBoundingClientRect();
+    const ax = a.left + a.width / 2;
+    const ay = a.top + a.height / 2;
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const candidate of candidates) {
+      const b = candidate.getBoundingClientRect();
+      const bx = b.left + b.width / 2;
+      const by = b.top + b.height / 2;
+      const dx = bx - ax;
+      const dy = by - ay;
+
+      let primary;
+      let secondary;
+      if (direction === 'RIGHT' && dx > 8) {
+        primary = dx;
+        secondary = Math.abs(dy);
+      } else if (direction === 'LEFT' && dx < -8) {
+        primary = -dx;
+        secondary = Math.abs(dy);
+      } else if (direction === 'DOWN' && dy > 8) {
+        primary = dy;
+        secondary = Math.abs(dx);
+      } else if (direction === 'UP' && dy < -8) {
+        primary = -dy;
+        secondary = Math.abs(dx);
+      } else {
+        continue;
+      }
+
+      // Prefer elements that are aligned with the direction of travel.
+      const score = primary + secondary * 2.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+
+    return best;
+  }
+
+  function closeTopmostOverlay() {
+    const trailer = byId('trailer-popup');
+    const download = byId('download-popup');
+    const warning = byId('sandbox-warning');
+    const dropdown = byId('server-dropdown');
+
+    if (trailer && isVisible(trailer)) {
+      byId('close-trailer')?.click();
+      return true;
+    }
+
+    if (download && isVisible(download)) {
+      byId('close-download-popup')?.click();
+      return true;
+    }
+
+    if (warning && isVisible(warning)) {
+      byId('abort-btn')?.click();
+      return true;
+    }
+
+    if (dropdown &&
+        (dropdown.style.display === 'block' || dropdown.classList.contains('show'))) {
+      dropdown.style.display = 'none';
+      dropdown.classList.remove('show');
+      const icon = byId('change-server-btn')?.querySelector('.dropdown-icon');
+      icon?.classList.remove('open');
+      byId('change-server-btn')?.focus();
+      return true;
+    }
+
+    return false;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    // Do not hijack normal typing or directional keys inside form fields.
+    const target = e.target;
+    const isTyping = target && (
+      target.matches('input, textarea, select') ||
+      target.isContentEditable
+    );
+
+    const key = e.key || e.keyCode;
+    let direction = null;
+
+    if (TV_KEYS.UP.includes(key)) direction = 'UP';
+    else if (TV_KEYS.DOWN.includes(key)) direction = 'DOWN';
+    else if (TV_KEYS.LEFT.includes(key)) direction = 'LEFT';
+    else if (TV_KEYS.RIGHT.includes(key)) direction = 'RIGHT';
+
+    if (TV_KEYS.BACK.includes(key)) {
+      if (closeTopmostOverlay()) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (byId('menu')?.classList.contains('active')) {
+        byId('menu').classList.remove('active');
+        e.preventDefault();
+      } else {
+        // Leave browser/page navigation to the existing back behavior.
+        if (typeof goBackOrHome === 'function') goBackOrHome();
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (direction && !isTyping) {
+      const focusables = getFocusableElements();
+      const active = document.activeElement;
+      const activeIsValid = active && focusables.includes(active);
+
+      if (!activeIsValid) {
+        if (focusables.length) focusElement(focusables[0]);
+        e.preventDefault();
+        return;
+      }
+
+      const next = findNextElement(active, direction);
+      if (next) focusElement(next);
+      e.preventDefault();
+      return;
+    }
+
+    if (TV_KEYS.ENTER.includes(key) && !isTyping) {
+      const active = document.activeElement;
+      if (active && active !== document.body) {
+        active.click();
+        e.preventDefault();
+      }
+    }
+  });
+
+  // Keep the focus marker in sync if focus changes through mouse or script.
+  document.addEventListener('focusin', (e) => {
+    document.querySelectorAll('.tv-dpad-focused').forEach((node) => {
+      if (node !== e.target) node.classList.remove('tv-dpad-focused');
+    });
+
+    if (e.target && e.target.matches(FOCUSABLE_SELECTOR)) {
+      e.target.classList.add('tv-dpad-focused');
+    }
+  });
+
+  // Start at the first visible control after the page has finished loading.
+  window.addEventListener('load', () => {
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) {
+        const first = getFocusableElements()[0];
+        if (first) focusElement(first);
+      }
+    }, 1100);
+  });
+})();
+
+// ==============================
 // GLOBAL UI / MISC
 // ==============================
 safeOn(document, 'DOMContentLoaded', () => {
@@ -474,6 +736,7 @@ safeOn(document, 'DOMContentLoaded', () => {
     ['romance', 'romanceMovies'],
     ['animation', 'animation'],
   ];
+
   rowMap.forEach(([cat, id]) => fetchMovies(cat, id));
 
   // Banner (home)
@@ -594,7 +857,7 @@ function toggleFullscreen() {
     } else if (containerRequestFs) {
       containerRequestFs.call(iframeContainer);
     } else {
-      // No fullscreen API — fallback for some TVs
+      // No Fullscreen API — fallback for some TVs
       iframeContainer.classList.add('pseudo-fullscreen');
     }
 
