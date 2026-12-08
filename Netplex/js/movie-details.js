@@ -402,15 +402,20 @@ if (downloadBtn && downloadPopup && closeDownloadBtn && primaryDownloadBtn && al
         sandboxBtn.textContent = "Sandbox: ON";
       }
 
-      // Build URL based on server format
-      let url;
-      if (selectedServer.url.includes('?id=')) {
-        url = `${selectedServer.url}${movieId}`;
-      } else if (selectedServer.url.includes('moviesapi.to/movie/')) {
-        url = `${selectedServer.url}${movieId}`;
-      } else {
-        url = `${selectedServer.url}${movieId}?autoplay=true`;
-      }
+// Build URL based on server format
+let url;
+
+if (selectedServer.name === 'Server 13') {
+    // PrimeSRC uses TMDB query parameter
+    url = `${selectedServer.url}${encodeURIComponent(movieId)}`;
+} else if (
+    selectedServer.url.includes('?id=') ||
+    selectedServer.url.includes('moviesapi.to/movie/')
+) {
+    url = `${selectedServer.url}${movieId}`;
+} else {
+    url = `${selectedServer.url}${movieId}?autoplay=true`;
+}
 
       if (movieIframe) movieIframe.src = url;
 
