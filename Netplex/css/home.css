@@ -1,3 +1,7 @@
+/* =========================================
+   1. GOOGLE FONTS & GLOBAL RESET
+========================================= */
+
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
 
 * {
@@ -8,6 +12,10 @@
     -webkit-font-smoothing: antialiased;
 }
 
+/* =========================================
+   2. ROOT VARIABLES
+========================================= */
+
 :root {
     --netflix-red: #0296cc;
     --netflix-black: #141414;
@@ -16,6 +24,10 @@
     --accent-blue: #0296cc;
     --text-light: #e5e5e5;
 }
+
+/* =========================================
+   3. BODY & GLOBAL STYLES
+========================================= */
 
 body {
     background: radial-gradient(circle at 50% 0%, rgba(2, 150, 204, 0.08), transparent 100%), #121212;
@@ -42,7 +54,10 @@ button:focus {
     box-shadow: 0 0 15px rgba(2, 150, 204, 0.8) !important;
 }
 
-/* NAVIGATION BAR */
+/* =========================================
+   4. NAVIGATION BAR
+========================================= */
+
 nav {
     width: 100%;
     position: fixed;
@@ -123,6 +138,10 @@ nav .dropbtn:hover i,
 nav .dropbtn:focus i,
 nav .dropdown.active > .dropbtn i { color: #fff; }
 
+/* =========================================
+   5. NAVIGATION DROPDOWN
+========================================= */
+
 nav .dropdown { position: relative; }
 
 nav .dropdown-content {
@@ -186,6 +205,10 @@ nav .dropdown-content li a:focus-visible i { color: #fff; }
     nav .dropdown:focus-within .dropdown-content,
     nav .dropdown.active .dropdown-content { display: block; }
 }
+
+/* =========================================
+   6. MOBILE BOTTOM NAVIGATION
+========================================= */
 
 .mobile-bottom-nav,
 .mobile-more-menu { display: none; }
@@ -271,6 +294,10 @@ nav .dropdown-content li a:focus-visible i { color: #fff; }
 
     .mobile-nav-item:active { transform: scale(.94); }
 
+    /* =========================================
+       7. MOBILE MORE MENU
+    ========================================= */
+
     .mobile-more-menu {
         position: fixed;
         right: 10px;
@@ -352,7 +379,10 @@ nav .dropdown-content li a:focus-visible i { color: #fff; }
     .mobile-more-menu { display: none !important; }
 }
 
-/* FOOTER START */
+/* =========================================
+   8. FOOTER
+========================================= */
+
 .site-footer {
     background-color: #1e1e1e;
     color: #bfbfbf;
@@ -402,9 +432,11 @@ nav .dropdown-content li a:focus-visible i { color: #fff; }
         margin: 0 3px;
     }
 }
-/* FOOTER END */
 
-/* SCROLL CONTAINER & ARROWS */
+/* =========================================
+   9. SCROLL CONTAINER & ARROWS
+========================================= */
+
 .scroll-container {
     position: relative;
     display: flex;
@@ -439,7 +471,10 @@ nav .dropdown-content li a:focus-visible i { color: #fff; }
     .scroll-left, .scroll-right { font-size: 20px; padding: 8px; }
 }
 
-/* BANNER SECTION */
+/* =========================================
+   10. BANNER SECTION
+========================================= */
+
 .banner {
     position: relative;
     width: 100%;
@@ -562,13 +597,21 @@ nav .dropdown-content li a:focus-visible i { color: #fff; }
     }
 }
 
-/* SECTION & POSTER ROW */
+/* =========================================
+   11. SECTION & POSTER ROW
+========================================= */
+
 .section { 
     position: relative;
     z-index: 2;
     margin: 0px; 
 }
-.section h2 { color: white; margin-top: 20px; margin-left: 10px; }
+
+.section h2 {
+    color: white;
+    margin-top: 20px;
+    margin-left: 10px;
+}
 
 h2.section-heading {
     display: flex;
@@ -583,6 +626,10 @@ h2.section-heading::before {
     background-color: var(--netflix-red);
     border-radius: 2px;
 }
+
+/* =========================================
+   12. MEDIA ROW
+========================================= */
 
 /* Base Desktop: 8 cards visible per row */
 .media-row {
@@ -606,6 +653,10 @@ h2.section-heading::before {
     background: #ccc;
     border-radius: 4px;
 }
+
+/* =========================================
+   13. MEDIA ITEMS & POSTER CARDS
+========================================= */
 
 /* (100% width - (7 gaps * 10px)) / 8 items = exactly 8 items per view */
 .media-item {
@@ -658,6 +709,10 @@ h2.section-heading::before {
     margin-bottom: 6px;
     pointer-events: none;
 }
+
+/* =========================================
+   14. MOBILE POSTER LAYOUT
+========================================= */
 
 @media (max-width: 768px) {
     .media-row {
@@ -718,7 +773,10 @@ h2.section-heading::before {
     }
 }
 
-/* RATING & PLAY BUTTON */
+/* =========================================
+   15. RATING & PLAY BUTTON
+========================================= */
+
 .rating {
     position: absolute;
     top: 0px;
@@ -734,7 +792,10 @@ h2.section-heading::before {
     z-index: 2;
 }
 
-.star { font-size: 1.1rem; margin-right: 5px; }
+.star {
+    font-size: 1.1rem;
+    margin-right: 5px;
+}
 
 .play-button {
     position: absolute;
@@ -783,7 +844,10 @@ h2.section-heading::before {
     pointer-events: none;
 }
 
-/* TELEGRAM WIDGET */
+/* =========================================
+   16. TELEGRAM WIDGET
+========================================= */
+
 #telegram-widget {
     position: fixed;
     bottom: 75px;
@@ -811,14 +875,23 @@ h2.section-heading::before {
 #telegram-widget:focus-within { background: #006fa1; }
 
 @media (max-width: 600px) {
-    #telegram-widget { bottom: 75px; right: 20px; padding: 8px 10px; font-size: 14px; }
+    #telegram-widget {
+        bottom: 75px;
+        right: 20px;
+        padding: 8px 10px;
+        font-size: 14px;
+    }
+
     @media (max-width: 400px) {
         #telegram-widget a span { display: none; }
         #telegram-widget { padding: 8px; }
     }
 }
 
-/* Prevent AdSense Container Overflow  */
+/* =========================================
+   17. ADSENSE CONTAINER
+========================================= */
+
 .ad-container {
     width: 100%;
     max-width: 100vw;
@@ -833,4 +906,52 @@ ins.adsbygoogle {
 
 ins.adsbygoogle iframe {
     max-width: 100% !important;
+}
+
+/* =========================================
+   18. DISCORD BUTTON
+========================================= */
+
+#discord-widget {
+    position: fixed;
+    bottom: 125px;
+    right: 20px;
+    background: #5865F2;
+    color: #fff;
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-weight: bold;
+    z-index: 1101;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    transition: background 0.3s ease, transform 0.3s ease;
+}
+
+#discord-widget a {
+    color: #fff;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+
+#discord-widget i {
+    font-size: 19px;
+}
+
+#discord-widget:hover {
+    background: #4752C4;
+    transform: translateY(-3px);
+}
+
+@media (max-width: 600px) {
+    #discord-widget {
+        bottom: 125px;
+        right: 20px;
+        padding: 8px 10px;
+    }
+
+    #discord-widget a {
+        font-size: 14px;
+    }
 }
