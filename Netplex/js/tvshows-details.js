@@ -58,6 +58,8 @@ const TV_ENDPOINTS = [
   { url: 'https://vidzen.fun/tv/', name: 'Server 9' },
   { url: 'https://111movies.net/tv/', name: 'Server 10' },
   { url: 'https://videasy.xyz/embed/tv/', name: 'Server 11' },
+  { url: 'https://flaxmovies.xyz/embed/tv/', name: 'Server 12' },
+  { url: 'https://primesrc.me/embed/tv?tmdb=', name: 'Server 13' },
   { url: 'https://embedmaster.link/tv/', name: 'Server 12 Ads' },
   { url: 'https://vidup.to/tv/', name: 'Server 13 Ads' },
   { url: 'https://vsembed.ru/embed/tv/', name: 'Server 14 Ads' },
