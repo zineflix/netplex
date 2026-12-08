@@ -417,8 +417,6 @@ if (selectedServer.name === 'Server 13') {
     url = `${selectedServer.url}${movieId}?autoplay=true`;
 }
 
-      if (movieIframe) movieIframe.src = url;
-
       // Update button text while preserving the icon
       if (changeServerBtn) {
         changeServerBtn.textContent = selectedServer.name + ' ';
