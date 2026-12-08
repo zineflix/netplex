@@ -12,7 +12,12 @@ const getJSON = async (url) => {
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.json();
 };
-const imgUrl = (path, size = 'w500') => path ? `https://image.tmdb.org/t/p/${size}${path}` : 'https://via.placeholder.com/500x750?text=No+Image';
+
+const imgUrl = (path, size = 'w500') =>
+  path
+    ? `https://image.tmdb.org/t/p/${size}${path}`
+    : 'https://via.placeholder.com/500x750?text=No+Image';
+
 const byId = (id) => document.getElementById(id);
 const qs = (sel, root = document) => root.querySelector(sel);
 const qsa = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -29,18 +34,10 @@ function goBackOrHome() {
   }
 }
 
-// Safely update an iframe's source without pushing entries to browser history
+// Reliably load or switch the iframe to a provider URL.
 function setIframeSource(iframe, url) {
-  if (!iframe) return;
-  try {
-    if (iframe.contentWindow) {
-      iframe.contentWindow.location.replace(url);
-    } else {
-      iframe.src = url;
-    }
-  } catch (e) {
-    iframe.src = url;
-  }
+  if (!iframe || !url) return;
+  iframe.src = url;
 }
 
 // ==============================
@@ -60,15 +57,15 @@ const TV_ENDPOINTS = [
   { url: 'https://videasy.xyz/embed/tv/', name: 'Server 11' },
   { url: 'https://flaxmovies.xyz/embed/tv/', name: 'Server 12' },
   { url: 'https://primesrc.me/embed/tv?tmdb=', name: 'Server 13' },
-  { url: 'https://embedmaster.link/tv/', name: 'Server 12 Ads' },
-  { url: 'https://vidup.to/tv/', name: 'Server 13 Ads' },
-  { url: 'https://vsembed.ru/embed/tv/', name: 'Server 14 Ads' },
-  { url: 'https://vidbolt.pro/tv/', name: 'Server 15 Ads' },
-  { url: 'https://vidcore.io/tv/', name: 'Server 16 Ads' },
-  { url: 'https://vaplayer.ru/embed/tv/', name: 'Server 17 Ads' },
-  { url: 'https://zxcstream.cc/player/tv/', name: 'Server 18 Ads' },
-  { url: 'https://vidrock.net/tv/', name: 'Server 19 Ads' },
-  { url: 'https://api.cineby.homes/embed/tv/', name: 'Server 20 Ads' },
+  { url: 'https://embedmaster.link/tv/', name: 'Server 14 Ads' },
+  { url: 'https://vidup.to/tv/', name: 'Server 15 Ads' },
+  { url: 'https://vsembed.ru/embed/tv/', name: 'Server 16 Ads' },
+  { url: 'https://vidbolt.pro/tv/', name: 'Server 17 Ads' },
+  { url: 'https://vidcore.io/tv/', name: 'Server 18 Ads' },
+  { url: 'https://vaplayer.ru/embed/tv/', name: 'Server 19 Ads' },
+  { url: 'https://zxcstream.cc/player/tv/', name: 'Server 20 Ads' },
+  { url: 'https://vidrock.net/tv/', name: 'Server 21 Ads' },
+  { url: 'https://api.cineby.homes/embed/tv/', name: 'Server 22 Ads' },
 ];
 
 let currentTVServerIndex = 0;
@@ -79,15 +76,19 @@ let totalSeasons = 1;
 // Helper to close custom dropdown menus
 function closeAllDropdowns(exceptId = null) {
   const dropdownIds = ['season-dropdown', 'episode-dropdown', 'server-dropdown'];
+
   dropdownIds.forEach(id => {
     if (id !== exceptId) {
       const el = byId(id);
+
       if (el) {
         el.style.display = 'none';
         el.classList.remove('show');
       }
+
       const parentBtn = el?.previousElementSibling;
       const icon = parentBtn?.querySelector('.dropdown-icon');
+
       if (icon) icon.classList.remove('open');
     }
   });
@@ -95,12 +96,15 @@ function closeAllDropdowns(exceptId = null) {
 
 function openSpecificDropdown(dropdownId, btnId) {
   closeAllDropdowns(dropdownId);
+
   const dropdown = byId(dropdownId);
   const btn = byId(btnId);
+
   if (!dropdown) return;
 
   dropdown.style.display = 'block';
   dropdown.classList.add('show');
+
   const icon = btn?.querySelector('.dropdown-icon');
   if (icon) icon.classList.add('open');
 
@@ -123,18 +127,29 @@ function closeTrailerModal() {
 // ==============================
 function buildTVServerURL(serverIndex, id, season, episode) {
   const server = TV_ENDPOINTS[serverIndex];
-  if (!server) return '';
+  if (!server || !id) return '';
 
-  if (serverIndex === 0 || serverIndex === 6 || serverIndex === 24) {
-    return `${server.url}${id}-${season}-${episode}`;
+  const showId = encodeURIComponent(String(id));
+  const seasonNumber = encodeURIComponent(String(season));
+  const episodeNumber = encodeURIComponent(String(episode));
+
+  // These providers use /TV_ID-SEASON-EPISODE.
+  if ([0, 6, 21].includes(serverIndex)) {
+    return `${server.url}${showId}-${seasonNumber}-${episodeNumber}`;
   }
+
+  // 111Movies uses season and episode query parameters.
   if (serverIndex === 9) {
-    return `${server.url}${id}&season=${season}&episode=${episode}`;
+    return `${server.url}${showId}?season=${seasonNumber}&episode=${episodeNumber}`;
   }
-  if (serverIndex === 21) {
-    return `${server.url}${id}-${season}-${episode}`;
+
+  // PrimeSRC uses the TMDB ID followed by season and episode parameters.
+  if (serverIndex === 12) {
+    return `${server.url}${showId}&season=${seasonNumber}&episode=${episodeNumber}`;
   }
-  return `${server.url}${id}/${season}/${episode}`;
+
+  // Remaining providers use /TV_ID/SEASON/EPISODE.
+  return `${server.url}${showId}/${seasonNumber}/${episodeNumber}`;
 }
 
 // ==============================
@@ -143,45 +158,64 @@ function buildTVServerURL(serverIndex, id, season, episode) {
 async function fetchTVDetails() {
   const params = new URLSearchParams(window.location.search);
   const tvId = params.get('tv_id') || params.get('id');
+
   if (!tvId) return;
 
   try {
-    const show = await getJSON(`${baseUrl}/tv/${tvId}?api_key=${apiKey}&language=en-US`);
+    const show = await getJSON(
+      `${baseUrl}/tv/${tvId}?api_key=${apiKey}&language=en-US`
+    );
 
     const poster = byId('tv-poster');
     if (poster) poster.src = imgUrl(show.poster_path);
 
     const bgEl = qs('.blurred-background');
+
     if (bgEl) {
       bgEl.style.backgroundImage = 'none';
       bgEl.style.backgroundColor = 'black';
     }
 
     const desc = byId('tv-description');
-    if (desc) desc.textContent = show.overview || 'No description available.';
+    if (desc) {
+      desc.textContent = show.overview || 'No description available.';
+    }
 
     const titleEl = byId('tv-title');
     if (titleEl) titleEl.textContent = show.name || 'Untitled';
 
     // Cast (Excluded from TV remote tab stops)
-    const { cast = [] } = await getJSON(`${baseUrl}/tv/${tvId}/credits?api_key=${apiKey}&language=en-US`);
+    const { cast = [] } = await getJSON(
+      `${baseUrl}/tv/${tvId}/credits?api_key=${apiKey}&language=en-US`
+    );
+
     const castContainer = byId('tv-cast');
+
     if (castContainer) {
       castContainer.innerHTML = '';
+
       cast.slice(0, 6).forEach(actor => {
         const member = document.createElement('div');
         member.className = 'cast-member';
+
         member.innerHTML = `
           <img src="${actor.profile_path ? imgUrl(actor.profile_path, 'w185') : 'https://via.placeholder.com/100x150?text=No+Image'}" alt="${actor.name}">
           <p style="color:white">${actor.name}</p>
         `;
+
         castContainer.appendChild(member);
       });
     }
 
     // Trailer
-    const videos = await getJSON(`${baseUrl}/tv/${tvId}/videos?api_key=${apiKey}&language=en-US`);
-    const trailer = (videos.results || []).find(v => v.type === 'Trailer' && v.site === 'YouTube');
+    const videos = await getJSON(
+      `${baseUrl}/tv/${tvId}/videos?api_key=${apiKey}&language=en-US`
+    );
+
+    const trailer = (videos.results || []).find(
+      v => v.type === 'Trailer' && v.site === 'YouTube'
+    );
+
     const trailerIframe = byId('tv-iframe-trailer');
     const trailerPopup = byId('trailer-popup');
     const closeTrailerBtn = byId('close-trailer');
@@ -190,8 +224,12 @@ async function fetchTVDetails() {
     if (trailer && trailerBtn && trailerPopup && trailerIframe && closeTrailerBtn) {
       safeOn(trailerBtn, 'click', () => {
         trailerPopup.style.display = 'flex';
-        const trailerUrl = `https://www.youtube.com/embed/${trailer.key}?autoplay=1&mute=1&playsinline=1&controls=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+
+        const trailerUrl =
+          `https://www.youtube.com/embed/${trailer.key}?autoplay=1&mute=1&playsinline=1&controls=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+
         setIframeSource(trailerIframe, trailerUrl);
+
         setTimeout(() => {
           closeTrailerBtn.focus();
         }, 100);
@@ -217,15 +255,19 @@ async function fetchTVDetails() {
 
     // Rating
     const starWrap = byId('tv-rating');
+
     if (starWrap) {
       starWrap.innerHTML = '';
+
       const filled = Math.round((show.vote_average || 0) / 2);
       const empty = 5 - filled;
+
       for (let i = 0; i < filled; i++) {
         const s = document.createElement('span');
         s.className = 'star filled';
         starWrap.appendChild(s);
       }
+
       for (let i = 0; i < empty; i++) {
         const s = document.createElement('span');
         s.className = 'star empty';
@@ -235,8 +277,10 @@ async function fetchTVDetails() {
 
     // Genres
     const genreWrap = byId('tv-genres');
+
     if (genreWrap) {
       genreWrap.innerHTML = '';
+
       (show.genres || []).forEach(g => {
         const sp = document.createElement('span');
         sp.className = 'genre';
@@ -247,6 +291,7 @@ async function fetchTVDetails() {
 
     // Season and Episode Logic
     totalSeasons = show.number_of_seasons || 1;
+
     populateSeasons(tvId);
     await populateEpisodes(tvId, currentSeason);
 
@@ -261,7 +306,9 @@ async function fetchTVDetails() {
     if (iframeContainer && tvIframe) {
       iframeContainer.style.display = 'flex';
       currentTVServerIndex = 0;
+
       changeTVEpisode(tvId, currentSeason, currentEpisode);
+
       if (watchNowBtn) watchNowBtn.style.display = 'none';
     }
 
@@ -269,11 +316,14 @@ async function fetchTVDetails() {
 
     // Close Iframe (Home Refresh)
     const closeIframeBtn = byId('close-iframe-btn');
+
     safeOn(closeIframeBtn, 'click', () => {
       if (!iframeContainer || !tvIframe || !watchNowBtn) return;
+
       iframeContainer.style.display = 'none';
       setIframeSource(tvIframe, 'about:blank');
       watchNowBtn.style.display = 'block';
+
       window.location.reload();
     });
 
@@ -282,6 +332,9 @@ async function fetchTVDetails() {
   }
 }
 
+// ==============================
+// DOWNLOAD MODAL
+// ==============================
 function setupDownloadModal(tvId) {
   const downloadBtn = byId('download-btn');
   const downloadPopup = byId('download-popup');
@@ -289,23 +342,42 @@ function setupDownloadModal(tvId) {
   const primaryDownloadBtn = byId('primary-download-btn');
   const alternativeDownloadBtn = byId('alternative-download-btn');
 
-  if (downloadBtn && downloadPopup && closeDownloadBtn && primaryDownloadBtn && alternativeDownloadBtn) {
+  if (
+    downloadBtn &&
+    downloadPopup &&
+    closeDownloadBtn &&
+    primaryDownloadBtn &&
+    alternativeDownloadBtn
+  ) {
     safeOn(downloadBtn, 'click', () => {
       if (!tvId) return;
+
       downloadPopup.style.display = 'flex';
       primaryDownloadBtn.focus();
     });
 
     safeOn(primaryDownloadBtn, 'click', () => {
       if (!tvId) return;
-      window.open(`https://web.nxsha.app/dl/tv/${tvId}/${currentSeason}/${currentEpisode}`, '_blank', 'noopener,noreferrer');
+
+      window.open(
+        `https://web.nxsha.app/dl/tv/${tvId}/${currentSeason}/${currentEpisode}`,
+        '_blank',
+        'noopener,noreferrer'
+      );
+
       downloadPopup.style.display = 'none';
       downloadBtn.focus();
     });
 
     safeOn(alternativeDownloadBtn, 'click', () => {
       if (!tvId) return;
-      window.open(`https://vidvault.ru/tv/${tvId}/${currentSeason}/${currentEpisode}`, '_blank', 'noopener,noreferrer');
+
+      window.open(
+        `https://vidvault.ru/tv/${tvId}/${currentSeason}/${currentEpisode}`,
+        '_blank',
+        'noopener,noreferrer'
+      );
+
       downloadPopup.style.display = 'none';
       downloadBtn.focus();
     });
@@ -324,6 +396,9 @@ function setupDownloadModal(tvId) {
   }
 }
 
+// ==============================
+// POPULATE SEASONS
+// ==============================
 function populateSeasons(tvId) {
   const seasonsList = byId('season-list');
   const currentSeasonEl = byId('current-season');
@@ -331,10 +406,12 @@ function populateSeasons(tvId) {
   const seasonBtn = byId('season-dropdown-btn');
 
   if (!seasonsList) return;
+
   seasonsList.innerHTML = '';
 
   for (let i = 1; i <= totalSeasons; i++) {
     const li = document.createElement('li');
+
     li.textContent = `Season ${i}`;
     li.setAttribute('tabindex', '0');
 
@@ -343,6 +420,7 @@ function populateSeasons(tvId) {
         e.preventDefault();
         e.stopPropagation();
       }
+
       currentSeason = i;
       currentEpisode = 1;
 
@@ -353,10 +431,12 @@ function populateSeasons(tvId) {
       changeTVEpisode(tvId, currentSeason, currentEpisode);
 
       closeAllDropdowns();
+
       if (seasonBtn) seasonBtn.focus();
     };
 
     li.addEventListener('click', selectSeason);
+
     li.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.keyCode === 13 || e.key === 'Select') {
         selectSeason(e);
@@ -367,6 +447,9 @@ function populateSeasons(tvId) {
   }
 }
 
+// ==============================
+// POPULATE EPISODES
+// ==============================
 async function populateEpisodes(tvId, seasonNumber) {
   const episodesList = byId('episode-list');
   const currentEpisodeEl = byId('current-episode');
@@ -375,11 +458,15 @@ async function populateEpisodes(tvId, seasonNumber) {
   if (!episodesList) return;
 
   try {
-    const seasonData = await getJSON(`${baseUrl}/tv/${tvId}/season/${seasonNumber}?api_key=${apiKey}&language=en-US`);
+    const seasonData = await getJSON(
+      `${baseUrl}/tv/${tvId}/season/${seasonNumber}?api_key=${apiKey}&language=en-US`
+    );
+
     episodesList.innerHTML = '';
 
     (seasonData.episodes || []).forEach(episode => {
       const li = document.createElement('li');
+
       li.textContent = `Episode ${episode.episode_number}`;
       li.setAttribute('tabindex', '0');
 
@@ -388,17 +475,22 @@ async function populateEpisodes(tvId, seasonNumber) {
           e.preventDefault();
           e.stopPropagation();
         }
+
         currentEpisode = episode.episode_number;
 
-        if (currentEpisodeEl) currentEpisodeEl.textContent = currentEpisode;
+        if (currentEpisodeEl) {
+          currentEpisodeEl.textContent = currentEpisode;
+        }
 
         changeTVEpisode(tvId, currentSeason, currentEpisode);
 
         closeAllDropdowns();
+
         if (episodeBtn) episodeBtn.focus();
       };
 
       li.addEventListener('click', selectEpisode);
+
       li.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.keyCode === 13 || e.key === 'Select') {
           selectEpisode(e);
@@ -407,16 +499,25 @@ async function populateEpisodes(tvId, seasonNumber) {
 
       episodesList.appendChild(li);
     });
+
   } catch (err) {
     console.error('Error fetching episodes:', err);
   }
 }
 
+// ==============================
+// DROPDOWN CONTROLS
+// ==============================
 function setupDropdownControls(tvId) {
   safeOn(byId('season-dropdown-btn'), 'click', (e) => {
     e.stopPropagation();
+
     const dropdown = byId('season-dropdown');
-    const isCurrentlyDisplayed = dropdown?.classList.contains('show') || dropdown?.style.display === 'block';
+
+    const isCurrentlyDisplayed =
+      dropdown?.classList.contains('show') ||
+      dropdown?.style.display === 'block';
+
     if (isCurrentlyDisplayed) {
       closeAllDropdowns();
     } else {
@@ -426,8 +527,13 @@ function setupDropdownControls(tvId) {
 
   safeOn(byId('episode-dropdown-btn'), 'click', (e) => {
     e.stopPropagation();
+
     const dropdown = byId('episode-dropdown');
-    const isCurrentlyDisplayed = dropdown?.classList.contains('show') || dropdown?.style.display === 'block';
+
+    const isCurrentlyDisplayed =
+      dropdown?.classList.contains('show') ||
+      dropdown?.style.display === 'block';
+
     if (isCurrentlyDisplayed) {
       closeAllDropdowns();
     } else {
@@ -436,6 +542,9 @@ function setupDropdownControls(tvId) {
   });
 }
 
+// ==============================
+// BUILD SERVER LIST
+// ==============================
 function buildServerList(tvId) {
   const changeServerBtn = byId('change-server-btn');
   const serverDropdown = byId('server-dropdown');
@@ -443,8 +552,10 @@ function buildServerList(tvId) {
 
   if (serverList) {
     serverList.innerHTML = '';
+
     TV_ENDPOINTS.forEach((endpoint, idx) => {
       const li = document.createElement('li');
+
       li.textContent = endpoint.name;
       li.setAttribute('tabindex', '0');
 
@@ -453,10 +564,12 @@ function buildServerList(tvId) {
           e.preventDefault();
           e.stopPropagation();
         }
+
         changeTVServer(idx, tvId);
       };
 
       li.addEventListener('click', selectServer);
+
       li.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.keyCode === 13 || e.key === 'Select') {
           selectServer(e);
@@ -469,7 +582,11 @@ function buildServerList(tvId) {
 
   safeOn(changeServerBtn, 'click', (e) => {
     e.stopPropagation();
-    const isCurrentlyDisplayed = serverDropdown?.classList.contains('show') || serverDropdown?.style.display === 'block';
+
+    const isCurrentlyDisplayed =
+      serverDropdown?.classList.contains('show') ||
+      serverDropdown?.style.display === 'block';
+
     if (isCurrentlyDisplayed) {
       closeAllDropdowns();
     } else {
@@ -478,17 +595,26 @@ function buildServerList(tvId) {
   });
 }
 
+// ==============================
+// CHANGE TV SERVER
+// ==============================
 function changeTVServer(index, id) {
   if (index < 0 || index >= TV_ENDPOINTS.length) return;
 
   currentTVServerIndex = index;
+
   const tvIframe = byId('tv-iframe');
   const changeServerBtn = byId('change-server-btn');
   const sandboxBtn = byId('sandbox-toggle');
+
   const selectedServer = TV_ENDPOINTS[currentTVServerIndex];
 
   if (tvIframe) {
-    tvIframe.setAttribute('sandbox', 'allow-scripts allow-presentation allow-same-origin');
+    tvIframe.setAttribute(
+      'sandbox',
+      'allow-scripts allow-presentation allow-same-origin'
+    );
+
     if (sandboxBtn) {
       sandboxBtn.classList.remove('off');
       sandboxBtn.classList.add('on');
@@ -496,28 +622,44 @@ function changeTVServer(index, id) {
     }
   }
 
-  const url = buildTVServerURL(currentTVServerIndex, id, currentSeason, currentEpisode);
-  if (tvIframe) {
+  const url = buildTVServerURL(
+    currentTVServerIndex,
+    id,
+    currentSeason,
+    currentEpisode
+  );
+
+  if (tvIframe && url) {
     setIframeSource(tvIframe, url);
   }
 
   if (changeServerBtn) {
-    changeServerBtn.innerHTML = `${selectedServer.name} <span class="dropdown-icon">&#9660;</span>`;
+    changeServerBtn.innerHTML =
+      `${selectedServer.name} <span class="dropdown-icon">&#9660;</span>`;
   }
 
   closeAllDropdowns();
+
   if (changeServerBtn) changeServerBtn.focus();
 }
 
+// ==============================
+// CHANGE TV EPISODE
+// ==============================
 function changeTVEpisode(id, season, episode) {
   const tvIframe = byId('tv-iframe');
   const sandboxBtn = byId('sandbox-toggle');
+
   const selectedServer = TV_ENDPOINTS[currentTVServerIndex];
 
   if (!selectedServer) return;
 
   if (tvIframe) {
-    tvIframe.setAttribute('sandbox', 'allow-scripts allow-presentation allow-same-origin');
+    tvIframe.setAttribute(
+      'sandbox',
+      'allow-scripts allow-presentation allow-same-origin'
+    );
+
     if (sandboxBtn) {
       sandboxBtn.classList.remove('off');
       sandboxBtn.classList.add('on');
@@ -525,17 +667,26 @@ function changeTVEpisode(id, season, episode) {
     }
   }
 
-  const url = buildTVServerURL(currentTVServerIndex, id, season, episode);
-  if (tvIframe) {
+  const url = buildTVServerURL(
+    currentTVServerIndex,
+    id,
+    season,
+    episode
+  );
+
+  if (tvIframe && url) {
     setIframeSource(tvIframe, url);
   }
 }
 
-// Global outside click handler
+// ==============================
+// GLOBAL OUTSIDE CLICK HANDLER
+// ==============================
 document.addEventListener('click', (e) => {
   const isDropdownClick = e.target.closest(
     '#season-dropdown-btn, #episode-dropdown-btn, #change-server-btn, #season-dropdown, #episode-dropdown, #server-dropdown'
   );
+
   if (!isDropdownClick) {
     closeAllDropdowns();
   }
@@ -547,27 +698,56 @@ document.addEventListener('click', (e) => {
 function toggleFullscreen() {
   const iframe = document.getElementById('tv-iframe');
   const iframeContainer = document.getElementById('iframe-container');
+
   if (!iframeContainer || !iframe) return;
 
   const doc = document;
-  const isFullscreen = doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement;
-  const isTV = /smart-tv|smarttv|appletv|googletv|hbbtv|netcast|viera|roku|dtv|firetv|aftb|afta|bravia|tizen|web0s|tv bro|tvbrowser|tv safari/.test(navigator.userAgent.toLowerCase());
+
+  const isFullscreen =
+    doc.fullscreenElement ||
+    doc.webkitFullscreenElement ||
+    doc.mozFullScreenElement ||
+    doc.msFullscreenElement;
+
+  const isTV =
+    /smart-tv|smarttv|appletv|googletv|hbbtv|netcast|viera|roku|dtv|firetv|aftb|afta|bravia|tizen|web0s|tv bro|tvbrowser|tv safari/
+      .test(navigator.userAgent.toLowerCase());
 
   if (isFullscreen) {
-    if (doc.exitFullscreen) doc.exitFullscreen();
-    else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
-    else if (doc.mozCancelFullScreen) doc.mozCancelFullScreen();
-    else if (doc.msExitFullscreen) doc.msExitFullscreen();
+    if (doc.exitFullscreen) {
+      doc.exitFullscreen();
+    } else if (doc.webkitExitFullscreen) {
+      doc.webkitExitFullscreen();
+    } else if (doc.mozCancelFullScreen) {
+      doc.mozCancelFullScreen();
+    } else if (doc.msExitFullscreen) {
+      doc.msExitFullscreen();
+    }
 
     iframeContainer.classList.remove('pseudo-fullscreen');
-    if (!isTV && screen.orientation?.unlock) screen.orientation.unlock().catch(() => {});
+
+    if (!isTV && screen.orientation?.unlock) {
+      screen.orientation.unlock().catch(() => {});
+    }
+
   } else {
-    const requestFs = iframe.requestFullscreen || iframe.webkitRequestFullscreen || iframe.mozRequestFullScreen || iframe.msRequestFullscreen;
-    const containerRequestFs = iframeContainer.requestFullscreen || iframeContainer.webkitRequestFullscreen || iframeContainer.mozRequestFullScreen || iframeContainer.msRequestFullscreen;
+    const requestFs =
+      iframe.requestFullscreen ||
+      iframe.webkitRequestFullscreen ||
+      iframe.mozRequestFullScreen ||
+      iframe.msRequestFullscreen;
+
+    const containerRequestFs =
+      iframeContainer.requestFullscreen ||
+      iframeContainer.webkitRequestFullscreen ||
+      iframeContainer.mozRequestFullScreen ||
+      iframeContainer.msRequestFullscreen;
 
     if (requestFs) {
       requestFs.call(iframe).catch(() => {
-        if (containerRequestFs) containerRequestFs.call(iframeContainer);
+        if (containerRequestFs) {
+          containerRequestFs.call(iframeContainer);
+        }
       });
     } else if (containerRequestFs) {
       containerRequestFs.call(iframeContainer);
@@ -591,10 +771,13 @@ const abortBtn = byId('abort-btn');
 function disableSandbox() {
   const sandboxBtn = byId('sandbox-toggle');
   const iframe = byId('tv-iframe');
+
   if (!iframe) return;
 
   const currentUrl = iframe.src;
+
   iframe.removeAttribute('sandbox');
+
   if (sandboxBtn) {
     sandboxBtn.classList.remove('on');
     sandboxBtn.classList.add('off');
@@ -605,13 +788,17 @@ function disableSandbox() {
     setIframeSource(iframe, currentUrl);
   }
 
-  if (sandboxWarning) sandboxWarning.style.display = 'none';
+  if (sandboxWarning) {
+    sandboxWarning.style.display = 'none';
+  }
+
   sandboxBtn?.focus();
 }
 
 safeOn(byId('sandbox-toggle'), 'click', () => {
   const sandboxBtn = byId('sandbox-toggle');
   const iframe = byId('tv-iframe');
+
   if (!iframe || !sandboxBtn) return;
 
   if (sandboxBtn.classList.contains('on')) {
@@ -619,9 +806,15 @@ safeOn(byId('sandbox-toggle'), 'click', () => {
       sandboxWarning.style.display = 'flex';
       proceedBtn?.focus();
     }
+
   } else {
     const currentUrl = iframe.src;
-    iframe.setAttribute('sandbox', 'allow-scripts allow-presentation allow-same-origin');
+
+    iframe.setAttribute(
+      'sandbox',
+      'allow-scripts allow-presentation allow-same-origin'
+    );
+
     sandboxBtn.classList.remove('off');
     sandboxBtn.classList.add('on');
     sandboxBtn.textContent = 'Sandbox: ON';
@@ -633,8 +826,12 @@ safeOn(byId('sandbox-toggle'), 'click', () => {
 });
 
 safeOn(proceedBtn, 'click', disableSandbox);
+
 safeOn(abortBtn, 'click', () => {
-  if (sandboxWarning) sandboxWarning.style.display = 'none';
+  if (sandboxWarning) {
+    sandboxWarning.style.display = 'none';
+  }
+
   byId('sandbox-toggle')?.focus();
 });
 
@@ -663,63 +860,120 @@ safeOn(abortBtn, 'click', () => {
 
   function getFocusableElements() {
     const trailerPopup = byId('trailer-popup');
+
     if (trailerPopup && trailerPopup.style.display === 'flex') {
-      return Array.from(trailerPopup.querySelectorAll(BASE_FOCUSABLE_SELECTOR)).filter(isElementVisible);
+      return Array.from(
+        trailerPopup.querySelectorAll(BASE_FOCUSABLE_SELECTOR)
+      ).filter(isElementVisible);
     }
 
     const downloadPopup = byId('download-popup');
+
     if (downloadPopup && downloadPopup.style.display === 'flex') {
-      return Array.from(downloadPopup.querySelectorAll(BASE_FOCUSABLE_SELECTOR)).filter(isElementVisible);
+      return Array.from(
+        downloadPopup.querySelectorAll(BASE_FOCUSABLE_SELECTOR)
+      ).filter(isElementVisible);
     }
 
     const sandboxWarning = byId('sandbox-warning');
+
     if (sandboxWarning && sandboxWarning.style.display === 'flex') {
-      return Array.from(sandboxWarning.querySelectorAll(BASE_FOCUSABLE_SELECTOR)).filter(isElementVisible);
+      return Array.from(
+        sandboxWarning.querySelectorAll(BASE_FOCUSABLE_SELECTOR)
+      ).filter(isElementVisible);
     }
 
-    const openDropdown = document.querySelector('.server-dropdown.show, .server-dropdown[style*="display: block"]');
+    const openDropdown = document.querySelector(
+      '.server-dropdown.show, .server-dropdown[style*="display: block"]'
+    );
+
     if (openDropdown) {
-      return Array.from(openDropdown.querySelectorAll('li')).filter(isElementVisible);
+      return Array.from(
+        openDropdown.querySelectorAll('li')
+      ).filter(isElementVisible);
     }
 
-    return Array.from(document.querySelectorAll(BASE_FOCUSABLE_SELECTOR)).filter((el) => {
-      if (el.closest('#trailer-popup') || el.closest('#download-popup') || el.closest('#sandbox-warning') || el.closest('.server-dropdown')) {
+    return Array.from(
+      document.querySelectorAll(BASE_FOCUSABLE_SELECTOR)
+    ).filter((el) => {
+      if (
+        el.closest('#trailer-popup') ||
+        el.closest('#download-popup') ||
+        el.closest('#sandbox-warning') ||
+        el.closest('.server-dropdown')
+      ) {
         return false;
       }
+
       return isElementVisible(el);
     });
   }
 
   function isElementVisible(el) {
-    return el.offsetWidth > 0 && el.offsetHeight > 0 && window.getComputedStyle(el).visibility !== 'hidden';
+    return (
+      el.offsetWidth > 0 &&
+      el.offsetHeight > 0 &&
+      window.getComputedStyle(el).visibility !== 'hidden'
+    );
   }
 
   function findNextElement(current, direction) {
-    const focusables = getFocusableElements().filter(el => el !== current);
+    const focusables = getFocusableElements().filter(
+      el => el !== current
+    );
+
     if (focusables.length === 0) return null;
 
     const curRect = current.getBoundingClientRect();
-    const curCenter = { x: curRect.left + curRect.width / 2, y: curRect.top + curRect.height / 2 };
+
+    const curCenter = {
+      x: curRect.left + curRect.width / 2,
+      y: curRect.top + curRect.height / 2
+    };
 
     let bestElement = null;
     let minDistance = Infinity;
 
     focusables.forEach(candidate => {
       const candRect = candidate.getBoundingClientRect();
-      const candCenter = { x: candRect.left + candRect.width / 2, y: candRect.top + candRect.height / 2 };
+
+      const candCenter = {
+        x: candRect.left + candRect.width / 2,
+        y: candRect.top + candRect.height / 2
+      };
 
       const dx = candCenter.x - curCenter.x;
       const dy = candCenter.y - curCenter.y;
 
       let isValidDirection = false;
-      if (direction === 'RIGHT' && dx > 10) isValidDirection = true;
-      if (direction === 'LEFT' && dx < -10) isValidDirection = true;
-      if (direction === 'DOWN' && dy > 10) isValidDirection = true;
-      if (direction === 'UP' && dy < -10) isValidDirection = true;
+
+      if (direction === 'RIGHT' && dx > 10) {
+        isValidDirection = true;
+      }
+
+      if (direction === 'LEFT' && dx < -10) {
+        isValidDirection = true;
+      }
+
+      if (direction === 'DOWN' && dy > 10) {
+        isValidDirection = true;
+      }
+
+      if (direction === 'UP' && dy < -10) {
+        isValidDirection = true;
+      }
 
       if (isValidDirection) {
-        const primary = direction === 'UP' || direction === 'DOWN' ? Math.abs(dy) : Math.abs(dx);
-        const secondary = direction === 'UP' || direction === 'DOWN' ? Math.abs(dx) : Math.abs(dy);
+        const primary =
+          direction === 'UP' || direction === 'DOWN'
+            ? Math.abs(dy)
+            : Math.abs(dx);
+
+        const secondary =
+          direction === 'UP' || direction === 'DOWN'
+            ? Math.abs(dx)
+            : Math.abs(dy);
+
         const distance = primary * 1.0 + secondary * 2.5;
 
         if (distance < minDistance) {
@@ -736,33 +990,44 @@ safeOn(abortBtn, 'click', () => {
     const key = e.key || e.keyCode;
     let direction = null;
 
-    if (TV_KEYS.UP.includes(key)) direction = 'UP';
-    else if (TV_KEYS.DOWN.includes(key)) direction = 'DOWN';
-    else if (TV_KEYS.LEFT.includes(key)) direction = 'LEFT';
-    else if (TV_KEYS.RIGHT.includes(key)) direction = 'RIGHT';
+    if (TV_KEYS.UP.includes(key)) {
+      direction = 'UP';
+    } else if (TV_KEYS.DOWN.includes(key)) {
+      direction = 'DOWN';
+    } else if (TV_KEYS.LEFT.includes(key)) {
+      direction = 'LEFT';
+    } else if (TV_KEYS.RIGHT.includes(key)) {
+      direction = 'RIGHT';
+    }
 
     // Back button handling
     if (TV_KEYS.BACK.includes(key)) {
       const trailerPopup = byId('trailer-popup');
       const downloadPopup = byId('download-popup');
       const sandboxWarning = byId('sandbox-warning');
-      const openDropdown = document.querySelector('.server-dropdown.show, .server-dropdown[style*="display: block"]');
+
+      const openDropdown = document.querySelector(
+        '.server-dropdown.show, .server-dropdown[style*="display: block"]'
+      );
 
       if (trailerPopup && trailerPopup.style.display === 'flex') {
         closeTrailerModal();
         e.preventDefault();
         return;
       }
+
       if (downloadPopup && downloadPopup.style.display === 'flex') {
         byId('close-download-popup')?.click();
         e.preventDefault();
         return;
       }
+
       if (sandboxWarning && sandboxWarning.style.display === 'flex') {
         byId('abort-btn')?.click();
         e.preventDefault();
         return;
       }
+
       if (openDropdown) {
         closeAllDropdowns();
         byId('season-dropdown-btn')?.focus();
@@ -778,6 +1043,7 @@ safeOn(abortBtn, 'click', () => {
     // D-Pad Direction Navigation
     if (direction) {
       const trailerPopup = byId('trailer-popup');
+
       if (trailerPopup && trailerPopup.style.display === 'flex') {
         byId('close-trailer')?.focus();
         e.preventDefault();
@@ -786,20 +1052,32 @@ safeOn(abortBtn, 'click', () => {
 
       const activeEl = document.activeElement;
       const validElements = getFocusableElements();
-      const isFocusedValid = activeEl && activeEl !== document.body && validElements.includes(activeEl);
+
+      const isFocusedValid =
+        activeEl &&
+        activeEl !== document.body &&
+        validElements.includes(activeEl);
 
       if (!isFocusedValid) {
         if (validElements.length > 0) {
           validElements[0].focus();
         }
+
         e.preventDefault();
         return;
       }
 
       const nextEl = findNextElement(activeEl, direction);
+
       if (nextEl) {
         nextEl.focus();
-        nextEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+
+        nextEl.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+          inline: 'nearest'
+        });
+
         e.preventDefault();
       }
     }
@@ -807,6 +1085,7 @@ safeOn(abortBtn, 'click', () => {
     // OK / Enter trigger
     if (TV_KEYS.ENTER.includes(key)) {
       const trailerPopup = byId('trailer-popup');
+
       if (trailerPopup && trailerPopup.style.display === 'flex') {
         closeTrailerModal();
         e.preventDefault();
@@ -814,7 +1093,12 @@ safeOn(abortBtn, 'click', () => {
       }
 
       const active = document.activeElement;
-      if (active && active !== document.body && !active.matches('.server-dropdown li')) {
+
+      if (
+        active &&
+        active !== document.body &&
+        !active.matches('.server-dropdown li')
+      ) {
         active.click();
       }
     }
@@ -830,7 +1114,11 @@ safeOn(document, 'DOMContentLoaded', () => {
   safeOn(window, 'load', () => {
     setTimeout(() => {
       const loader = byId('loading-screen');
-      if (loader) loader.style.display = 'none';
+
+      if (loader) {
+        loader.style.display = 'none';
+      }
+
       byId('season-dropdown-btn')?.focus();
     }, 1000);
   });
